@@ -1,0 +1,8 @@
+for $record in (
+  {"index": 0, "flags": [true], "person": {"name": "Ada"}},
+  {"index": 0, "person": {"name": "Skip"}},
+  {"index": 1, "flags": [false, true], "person": {"name": "Lin"}}
+)
+let $index := $record.index
+where $record.flags[$index]
+return $record.person.name

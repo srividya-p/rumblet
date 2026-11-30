@@ -19,7 +19,10 @@ if_expr: _IF "(" expr ")" _THEN expr_single _ELSE expr_single
 
 ?additive: multiplicative (SIGN multiplicative)*
 ?multiplicative: unary (MULT_OP unary)*
-?unary: SIGN* primary
+?unary: SIGN* postfix
+?postfix: primary (object_lookup | array_lookup)*
+object_lookup: "." (NAME | STRING)
+array_lookup: "[" expr "]"
 ?primary: (STRING | NUMBER | ATOMIC_WORD) -> literal
         | VAR_REF -> variable_ref
         | object_constructor

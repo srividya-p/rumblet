@@ -516,14 +516,76 @@ class ArrayIterator(_CompositeIterator):
 
 
 def _read_single_value(operand: RuntimeIterator, context: DynamicContext, message: str) -> _Pull[Value]:
+    value = yield from _read_optional_value(operand, context, message)
+    if value is None:
+        raise DynamicError(message)
+    return value
+
+
+def _read_optional_value(
+    operand: RuntimeIterator, context: DynamicContext, message: str,
+) -> _Pull[Value | None]:
     operand.open(context)
     try:
         value = yield operand
-        if value is None or (yield operand) is not None:
+        if value is not None and (yield operand) is not None:
             raise DynamicError(message)
         return value
     finally:
         operand.close()
+
+
+class ObjectLookupIterator(_CompositeIterator):
+    def __init__(self, source: RuntimeIterator, key: str) -> None:
+        super().__init__()
+        self._source = source
+        self._key = key
+        self._emitted = False
+
+    def _restart(self) -> None:
+        self._emitted = False
+
+    def _pull(self) -> _Pull[Value | None]:
+        if self._emitted:
+            return None
+        message = "object lookup input must be empty or contain exactly one object"
+        source = yield from _read_optional_value(self._source, self.context, message)
+        if source is None:
+            return None
+        if not isinstance(source, ObjectValue):
+            raise DynamicError(message)
+        self._emitted = True
+        return source.members.get(self._key)
+
+
+class ArrayLookupIterator(_CompositeIterator):
+    def __init__(self, source: RuntimeIterator, index: RuntimeIterator) -> None:
+        super().__init__()
+        self._source = source
+        self._index = index
+        self._emitted = False
+
+    def _restart(self) -> None:
+        self._emitted = False
+
+    def _pull(self) -> _Pull[Value | None]:
+        if self._emitted:
+            return None
+        message = "array lookup input must be empty or contain exactly one array"
+        source = yield from _read_optional_value(self._source, self.context, message)
+        if source is None:
+            return None
+        if not isinstance(source, ArrayValue):
+            raise DynamicError(message)
+        index_message = "array index must contain exactly one whole-valued number"
+        index = yield from _read_single_value(self._index, self.context, index_message)
+        if not isinstance(index, NumberValue) or not index.value.is_integer():
+            raise DynamicError(index_message)
+        position = int(index.value)
+        self._emitted = True
+        if 0 <= position < len(source):
+            return source.elements[position]
+        return None
 
 
 class InstanceOfIterator(_CompositeIterator):

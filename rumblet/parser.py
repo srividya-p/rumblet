@@ -108,10 +108,23 @@ class FunctionCallExpr:
     arguments: tuple[Expr, ...]
 
 
+@dataclass(frozen=True, slots=True)
+class ObjectLookupExpr:
+    source: Expr
+    key: str
+
+
+@dataclass(frozen=True, slots=True)
+class ArrayLookupExpr:
+    source: Expr
+    index: Expr
+
+
 Expr = (
     LiteralExpr | EmptySequenceExpr | ArithmeticExpr | ArithmeticChainExpr | LogicalExpr
     | ComparisonExpr | InstanceOfExpr | IfExpr | CommaExpr | ObjectExpr | ArrayExpr
     | VariableRefExpr | LetExpr | ForExpr | FunctionCallExpr
+    | ObjectLookupExpr | ArrayLookupExpr
 )
 
 @cache
@@ -241,6 +254,25 @@ class _ExpressionTreeBuilder(Transformer_NonRecursive):
         for operator in reversed(operators):
             node = ArithmeticExpr(str(operator), (node,))
         return node
+
+    def postfix(self, children):
+        node, *lookups = children
+        for lookup in lookups:
+            if isinstance(lookup, str):
+                node = ObjectLookupExpr(node, lookup)
+            else:
+                node = ArrayLookupExpr(node, lookup)
+        return node
+
+    def object_lookup(self, children):
+        (key,) = children
+        if key.type == "STRING":
+            return _parse_literal(key).value.value
+        return str(key)
+
+    def array_lookup(self, children):
+        (index,) = children
+        return index
 
     def literal(self, children):
         (token,) = children

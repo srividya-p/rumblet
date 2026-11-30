@@ -8,6 +8,7 @@ from rumblet.parser import (
     ArithmeticChainExpr,
     ArithmeticExpr,
     ArrayExpr,
+    ArrayLookupExpr,
     CommaExpr,
     ComparisonExpr,
     EmptySequenceExpr,
@@ -19,6 +20,7 @@ from rumblet.parser import (
     LetExpr,
     LogicalExpr,
     ObjectExpr,
+    ObjectLookupExpr,
     VariableRefExpr,
     parse,
 )
@@ -26,6 +28,7 @@ from rumblet.runtime import (
     ArithmeticChainIterator,
     ArithmeticIterator,
     ArrayIterator,
+    ArrayLookupIterator,
     CommaIterator,
     ComparisonIterator,
     EmptySequenceIterator,
@@ -37,6 +40,7 @@ from rumblet.runtime import (
     LiteralIterator,
     LogicalIterator,
     ObjectIterator,
+    ObjectLookupIterator,
     RuntimeIterator,
     StaticFunction,
     VariableIterator,
@@ -152,6 +156,13 @@ def _iterator_frame(node: Expr, bound_names: frozenset[str],
     if isinstance(node, ArrayExpr):
         elements = yield from _build_children(node.elements)
         return ArrayIterator(elements)
+    if isinstance(node, ObjectLookupExpr):
+        source = yield node.source
+        return ObjectLookupIterator(source, node.key)
+    if isinstance(node, ArrayLookupExpr):
+        source = yield node.source
+        index = yield node.index
+        return ArrayLookupIterator(source, index)
     return LiteralIterator(node.value)
 
 

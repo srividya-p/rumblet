@@ -1,81 +1,102 @@
 {
-  "summary": "Read one UTF-8 JSON value from a path with json_file and return it as a singleton sequence of model values.",
+  "summary": "Resolve static calls before evaluation, use letter-only function names, pass argument sequences in left-to-right order, and provide count, head, tail, exists, and empty.",
   "cases": [
     {
-      "expr": "let $path := \"data.json\" return json_file ($path)",
-      "files": {"data.json": "{\"z\":[true,false,null,3.5,\"é\",{\"n\":2}],\"a\":{}}"},
-      "stdout": "{\"a\":{},\"z\":[true,false,null,3.5,\"é\",{\"n\":2}]}\n"
+      "expr": "let $r := {\"x\":null} return (exists($r.missing), exists($r.x))",
+      "stdout": "false\ntrue\n",
+      "stderr": "",
+      "exit_code": 0
     },
     {
-      "expr": "count(json_file(\"array.json\")), json_file(\"array.json\")",
-      "files": {"array.json": "[1,2]"},
-      "stdout": "1\n[1,2]\n"
+      "expr": "count((1, 2, 2)), count(()), count([1, 2]), count(null)",
+      "exit_code": 0,
+      "stdout": "3\n0\n1\n1\n",
+      "stderr": ""
     },
     {
-      "expr": "json_file(\"scalar.json\")",
-      "files": {"scalar.json": " null\n"},
-      "stdout": "null\n"
+      "expr": "head((null, 2)), tail((0, 2, 2, 1))",
+      "exit_code": 0,
+      "stdout": "null\n2\n2\n1\n",
+      "stderr": ""
     },
     {
-      "expr": "json_file(\"absent.json\")",
+      "expr": "head(()), tail(()), tail(null)",
+      "exit_code": 0,
+      "stdout": "()\n",
+      "stderr": ""
+    },
+    {
+      "expr": "exists(null), exists(()), empty(()), empty([]), empty(false)",
+      "exit_code": 0,
+      "stdout": "true\nfalse\ntrue\nfalse\nfalse\n",
+      "stderr": ""
+    },
+    {
+      "expr": "let $seq := (1, 2, 3) return count(tail($seq))",
+      "exit_code": 0,
+      "stdout": "2\n",
+      "stderr": ""
+    },
+    {
+      "expr": "if (false) then head() else 42",
       "exit_code": 2,
       "stdout": "",
-      "stderr": "[rumblet] DynamicError: json_file could not read the file\n"
+      "stderr": "[rumblet] StaticError: head expects exactly one argument\n"
     },
     {
-      "expr": "json_file(\"bad.json\")",
-      "files": {"bad.json": "1 2"},
+      "expr": "count(1 div 0, 2)",
       "exit_code": 2,
       "stdout": "",
-      "stderr": "[rumblet] DynamicError: json_file requires one UTF-8 JSON value valid in the data model\n"
+      "stderr": "[rumblet] StaticError: count expects exactly one argument\n"
     },
     {
-      "expr": "json_file(\"duplicate.json\")",
-      "files": {"duplicate.json": "[{\"a\":1,\"\\u0061\":2}]"},
+      "expr": "missing()",
       "exit_code": 2,
       "stdout": "",
-      "stderr": "[rumblet] DynamicError: json_file requires one UTF-8 JSON value valid in the data model\n"
-    },
-    {
-      "expr": "json_file(\"numbers.json\")",
-      "files": {"numbers.json": "[1e999,NaN]"},
-      "exit_code": 2,
-      "stdout": "",
-      "stderr": "[rumblet] DynamicError: json_file requires one UTF-8 JSON value valid in the data model\n"
-    },
-    {
-      "expr": "json_file(())",
-      "exit_code": 2,
-      "stdout": "",
-      "stderr": "[rumblet] DynamicError: json_file expects a singleton string path\n"
-    },
-    {
-      "expr": "json_file((\"a\", \"b\"))",
-      "exit_code": 2,
-      "stdout": "",
-      "stderr": "[rumblet] DynamicError: json_file expects a singleton string path\n"
-    },
-    {
-      "expr": "json_file(42)",
-      "exit_code": 2,
-      "stdout": "",
-      "stderr": "[rumblet] DynamicError: json_file expects a singleton string path\n"
-    },
-    {
-      "expr": "json_file()",
-      "exit_code": 2,
-      "stdout": "",
-      "stderr": "[rumblet] StaticError: json_file expects exactly one argument\n"
-    },
-    {
-      "expr": "if (false) then json_file(\"absent.json\") else 4-2",
-      "stdout": "2\n"
+      "stderr": "[rumblet] StaticError: unknown function: missing\n"
     },
     {
       "expr": "json-file()",
       "exit_code": 2,
       "stdout": "",
       "stderr": "[rumblet] StaticError: invalid syntax at line 1, column 5\n"
+    },
+    {
+      "expr": "if (false) then missing(1, 2) else 42",
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "[rumblet] StaticError: unknown function: missing\n"
+    },
+    {
+      "expr": "missing(1,)",
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "[rumblet] StaticError: invalid syntax at line 1, column 11\n"
+    },
+    {
+      "expr": "gather (mark((1, 2)), mark(()), mark(null), zero())",
+      "registered": true,
+      "stdout": "1\n2\nnull\n0\n",
+      "calls": [["mark", [[1, 2]]], ["mark", [[]]], ["mark", [[null]]], ["zero", []], ["gather", [[1, 2], [], [null], [0]]]]
+    },
+    {
+      "expr": "for $x in (3,4) return gather($x, $x + 1)",
+      "registered": true,
+      "stdout": "3\n4\n4\n5\n",
+      "calls": [["gather", [[3], [4]]], ["gather", [[4], [5]]]]
+    },
+    {
+      "expr": "gather(mark(1), 1 div 0, mark(3))",
+      "registered": true,
+      "stdout": "",
+      "dynamic_error": "division or remainder by zero",
+      "calls": [["mark", [[1]]]]
+    },
+    {
+      "expr": "gather()",
+      "registered": true,
+      "stdout": "()\n",
+      "calls": [["gather", []]]
     }
   ]
 }

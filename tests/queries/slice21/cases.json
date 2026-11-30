@@ -1,0 +1,88 @@
+{
+  "summary": "Read one UTF-8 JSON value from a path with json_file and return it as a singleton sequence of model values.",
+  "cases": [
+    {
+      "expr": "json_file(\"records.json\").people[1].\"first name\"",
+      "files": {
+        "records.json": "{\"people\":[{\"first name\":\"Ada\"},{\"first name\":\"Lin\"}]}"
+      },
+      "stdout": "\"Lin\"\n"
+    },
+    {
+      "expr": "let $path := \"data.json\" return json_file ($path)",
+      "files": {"data.json": "{\"z\":[true,false,null,3.5,\"é\",{\"n\":2}],\"a\":{}}"},
+      "stdout": "{\"a\":{},\"z\":[true,false,null,3.5,\"é\",{\"n\":2}]}\n"
+    },
+    {
+      "expr": "count(json_file(\"array.json\")), json_file(\"array.json\")",
+      "files": {"array.json": "[1,2]"},
+      "stdout": "1\n[1,2]\n"
+    },
+    {
+      "expr": "json_file(\"scalar.json\")",
+      "files": {"scalar.json": " null\n"},
+      "stdout": "null\n"
+    },
+    {
+      "expr": "json_file(\"absent.json\")",
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "[rumblet] DynamicError: json_file could not read the file\n"
+    },
+    {
+      "expr": "json_file(\"bad.json\")",
+      "files": {"bad.json": "1 2"},
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "[rumblet] DynamicError: json_file requires one UTF-8 JSON value valid in the data model\n"
+    },
+    {
+      "expr": "json_file(\"duplicate.json\")",
+      "files": {"duplicate.json": "[{\"a\":1,\"\\u0061\":2}]"},
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "[rumblet] DynamicError: json_file requires one UTF-8 JSON value valid in the data model\n"
+    },
+    {
+      "expr": "json_file(\"numbers.json\")",
+      "files": {"numbers.json": "[1e999,NaN]"},
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "[rumblet] DynamicError: json_file requires one UTF-8 JSON value valid in the data model\n"
+    },
+    {
+      "expr": "json_file(())",
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "[rumblet] DynamicError: json_file expects a singleton string path\n"
+    },
+    {
+      "expr": "json_file((\"a\", \"b\"))",
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "[rumblet] DynamicError: json_file expects a singleton string path\n"
+    },
+    {
+      "expr": "json_file(42)",
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "[rumblet] DynamicError: json_file expects a singleton string path\n"
+    },
+    {
+      "expr": "json_file()",
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "[rumblet] StaticError: json_file expects exactly one argument\n"
+    },
+    {
+      "expr": "if (false) then json_file(\"absent.json\") else 4-2",
+      "stdout": "2\n"
+    },
+    {
+      "expr": "json-file()",
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "[rumblet] StaticError: invalid syntax at line 1, column 5\n"
+    }
+  ]
+}

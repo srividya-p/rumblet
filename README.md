@@ -33,7 +33,7 @@ after syncing the environment with `uv sync`.
 ```bash
 $ python -m unittest discover -s tests -q
 ----------------------------------------------------------------------
-Ran 80 tests
+Ran 85 tests
 
 OK
 ```
@@ -86,7 +86,7 @@ Atomic `.value` payloads are strings, finite binary64 floats, booleans, and
 `None` for null. Integer inputs are rounded to binary64 using round-to-nearest,
 ties-to-even. Underflow follows IEEE 754; NaN and infinities are rejected.
 Booleans are distinct from numbers. Model values reject implicit Python truth
-conversion. Slice 11 defines how query sequences are tested as booleans.
+conversion. Slice 12 defines how query sequences are tested as booleans.
 
 ### Slice 02: containers, nesting, and identity
 
@@ -247,7 +247,21 @@ $ python -m rumblet run --expr '[3, 1 + 1, 3, ((), null), false]'
 [3,2,3,null,false]
 ```
 
-## Slice 11: effective boolean value and logic
+## Slice 11: object and array navigation
+
+Use `.name` or `."quoted name"` to select an object member and `[expr]`
+to select an array member by zero-based index. Lookups chain left to right
+and bind more tightly than unary operators. Missing keys and out-of-range
+indexes produce `()`. A selected JSON null produces `null`.
+
+```bash
+$ python -m rumblet run --expr '{"members":[{"first name":"Ada"}]}.members[0]."first name"'
+"Ada"
+$ python -m rumblet run --expr '[10,20][1 + 1]'
+()
+```
+
+## Slice 12: effective boolean value and logic
 
 Per §10, an empty sequence has effective boolean value false. A singleton
 boolean has the value of that boolean. Every other sequence raises
@@ -266,7 +280,7 @@ $ python -m rumblet run --expr 'not((), true) and false'
 false
 ```
 
-## Slice 12: value comparisons
+## Slice 13: value comparisons
 
 Per §11, `eq`, `ne`, `lt`, `le`, `gt`, and `ge` require one atomic value
 per operand and produce one boolean. Equality uses the data model's kind and
@@ -288,7 +302,7 @@ true
 false
 ```
 
-## Slice 13: instance tests
+## Slice 14: instance tests
 
 Per §13, `instance of` checks a singleton value against one of six built-in type
 names (`string`, `number`, `boolean`, `null`, `object`, or `array`) and returns
@@ -305,7 +319,7 @@ $ python -m rumblet run --expr '1 + 2 instance of number and not("x" instance of
 true
 ```
 
-## Slice 14: conditional expressions
+## Slice 15: conditional expressions
 
 Per §15, `if (Expr) then ExprSingle else ExprSingle` uses the effective
 boolean value of the test. Only the selected branch is evaluated, and the
@@ -321,7 +335,7 @@ $ python -m rumblet run --expr 'if (false) then 1 div 0 else (2, 3)'
 3
 ```
 
-## Slice 15: variable references and let clauses
+## Slice 16: variable references and let clauses
 
 Per §§8 and 12, a `$name` reference returns the entire bound sequence.
 Each `let` clause binds its initializer's sequence, including empty sequences,
@@ -346,7 +360,7 @@ $ python -m rumblet run --expr 'let $x := () return 7'
 7
 ```
 
-## Slice 16: for expressions
+## Slice 17: for expressions
 
 Per §12, `for $name in ExprSingle return ExprSingle` pulls one value at a time
 from the input sequence and binds it as a singleton sequence. The return
@@ -371,7 +385,7 @@ $ python -m rumblet run --expr 'for $x in () return 1 div 0'
 ()
 ```
 
-## Slice 17: where clauses
+## Slice 18: where clauses
 
 Per §12, an optional `where ExprSingle` goes after the `for` or `let` bindings
 and before `return`. The predicate can reference those bindings and is evaluated
@@ -393,7 +407,7 @@ $ python -m rumblet run --expr 'for $x in (1,2) where () return 1 div 0'
 ()
 ```
 
-## Slice 18: full FLWOR expressions
+## Slice 19: full FLWOR expressions
 
 Per §§5 and 12, a FLWOR expression starts with `for` or `let` and accepts
 any mix of those clauses before an optional `where` and a required `return`.
@@ -408,40 +422,44 @@ surrounding scope and can shadow them locally. Resetting a partially consumed
 plan restarts nested iteration while preserving caller-owned bindings.
 
 ```bash
-$ python -m rumblet run --file examples/slice18/team-scores.rq
+$ python -m rumblet run --file examples/slice19/team-scores.rq
 {"scores":[2,20],"team":"a"}
 {"scores":[3,30],"team":"a"}
 {"scores":[3,30],"team":"b"}
 
-$ python -m rumblet run --file examples/slice18/base-offsets.rq
+$ python -m rumblet run --file examples/slice19/base-offsets.rq
 [{"total":5},[4,1]]
 [{"total":6},[4,2]]
 
-$ python -m rumblet run --file examples/slice18/tagged-values.rq
+$ python -m rumblet run --file examples/slice19/tagged-values.rq
 {"tag":"low","values":[1,10]}
 {"tag":"first","values":[1,10]}
 {"tag":"high","values":[2,20]}
+
+$ python -m rumblet run --file examples/slice19/record-navigation.rq
+"Ada"
+"Lin"
 ```
 
 These examples nest a FLWOR in `return`, a `let` initializer, and a `for` input.
 
 ```bash
-$ python -m rumblet run --file examples/slice18/nested-return.rq
+$ python -m rumblet run --file examples/slice19/nested-return.rq
 {"base":2,"pair":[1,2]}
 {"base":4,"pair":[1,4]}
 {"base":4,"pair":[2,8]}
 {"base":4,"pair":[3,12]}
 
-$ python -m rumblet run --file examples/slice18/nested-let.rq
+$ python -m rumblet run --file examples/slice19/nested-let.rq
 [4,1]
 [4,3]
 
-$ python -m rumblet run --file examples/slice18/nested-for-input.rq
+$ python -m rumblet run --file examples/slice19/nested-for-input.rq
 {"outer":5,"row":[5,10]}
 {"outer":5,"row":[6,12]}
 ```
 
-## Slice 19: static function calls
+## Slice 20: static function calls
 
 Per §§5 and 14, a call takes zero or more comma-separated single expressions.
 Wrap a comma expression in parentheses to pass its result as one argument.
@@ -485,7 +503,7 @@ $ python -m rumblet run --expr 'count(1, 2)'
 [rumblet] StaticError: count expects exactly one argument
 ```
 
-## Slice 20: load JSON data from a file
+## Slice 21: load JSON data from a file
 
 `json_file(path)` takes one argument that must evaluate to a singleton string.
 Relative paths resolve from the process's working directory. The file must
@@ -497,11 +515,11 @@ An unreadable file, invalid JSON, or a value outside the data model raises
 Wrong arity raises `StaticError`.
 
 ```bash
-$ printf '%s\n' '[1,2]' > /tmp/rumblet-slice20.json
-$ python -m rumblet run --expr 'json_file("/tmp/rumblet-slice20.json")'
+$ printf '%s\n' '[1,2]' > /tmp/rumblet-slice21.json
+$ python -m rumblet run --expr 'json_file("/tmp/rumblet-slice21.json")'
 [1,2]
 
-$ python -m rumblet run --expr 'count(json_file("/tmp/rumblet-slice20.json"))'
+$ python -m rumblet run --expr 'count(json_file("/tmp/rumblet-slice21.json"))'
 1
 
 $ python -m rumblet run --expr 'json_file(())'

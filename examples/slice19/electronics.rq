@@ -1,0 +1,15 @@
+let $products := (
+  { "name": "Laptop", "category": "electronics", "price": 1200, "active": true },
+  { "name": "Mouse", "category": "electronics", "price": 25, "active": true },
+  { "name": "Desk", "category": "furniture", "price": 300, "active": true },
+  { "name": "Monitor", "category": "electronics", "price": 250, "active": false },
+  { "name": "Headphones", "category": "electronics", "price": 150, "active": true }
+)
+
+for $p in $products
+let $taxed_price := $p.price * 1.1
+where $p.category eq "electronics" and $p.price gt 50 and $p.active
+return {
+  "item": $p.name,
+  "final_price": $taxed_price
+}

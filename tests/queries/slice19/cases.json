@@ -1,96 +1,56 @@
 {
-  "summary": "Resolve static calls before evaluation, use letter-only function names, pass argument sequences in left-to-right order, and provide count, head, tail, exists, and empty.",
+  "summary": "Evaluate full FLWOR clause chains with nested for iteration, successive let bindings, and an optional where filter on complete tuples. Cover nested FLWOR in return and binding expressions, including scope isolation and reset.",
   "cases": [
     {
-      "expr": "count((1, 2, 2)), count(()), count([1, 2]), count(null)",
-      "exit_code": 0,
-      "stdout": "3\n0\n1\n1\n",
-      "stderr": ""
+      "expr": "for $record in (\n  {\"index\": 0, \"flags\": [true], \"person\": {\"name\": \"Ada\"}},\n  {\"index\": 0, \"person\": {\"name\": \"Skip\"}},\n  {\"index\": 1, \"flags\": [false, true], \"person\": {\"name\": \"Lin\"}}\n)\nlet $index := $record.index\nwhere $record.flags[$index]\nreturn $record.person.name",
+      "stdout": "\"Ada\"\n\"Lin\"\n"
     },
     {
-      "expr": "head((null, 2)), tail((0, 2, 2, 1))",
-      "exit_code": 0,
-      "stdout": "null\n2\n2\n1\n",
-      "stderr": ""
+      "expr": "for $team in (\"a\",\"b\") for $score in (1,2,3) where $score gt 1 and ($team eq \"a\" or $score eq 3) return {\"team\":$team,\"scores\":[$score,$score * 10]}",
+      "stdout": "{\"scores\":[2,20],\"team\":\"a\"}\n{\"scores\":[3,30],\"team\":\"a\"}\n{\"scores\":[3,30],\"team\":\"b\"}\n"
     },
     {
-      "expr": "head(()), tail(()), tail(null)",
-      "exit_code": 0,
-      "stdout": "()\n",
-      "stderr": ""
+      "expr": "let $bases := (2,4) for $base in $bases let $offsets := (1,2) for $offset in $offsets let $total := $base + $offset where $total ge 5 return [{\"total\":$total},[$base,$offset]]",
+      "stdout": "[{\"total\":5},[4,1]]\n[{\"total\":6},[4,2]]\n"
     },
     {
-      "expr": "exists(null), exists(()), empty(()), empty([]), empty(false)",
-      "exit_code": 0,
-      "stdout": "true\nfalse\ntrue\nfalse\nfalse\n",
-      "stderr": ""
+      "expr": "for $x in (1,2) let $original := $x let $tags := if ($x eq 1) then (\"low\",\"first\") else \"high\" for $tag in $tags let $x := $x * 10 return {\"tag\":$tag,\"values\":[$original,$x]}",
+      "stdout": "{\"tag\":\"low\",\"values\":[1,10]}\n{\"tag\":\"first\",\"values\":[1,10]}\n{\"tag\":\"high\",\"values\":[2,20]}\n"
+    },
+    {"expr": "for $x in (1,2) for $y in (if ($x eq 1) then () else (2,3)) return ($x,$y)", "stdout": "2\n2\n2\n3\n"},
+    {"expr": "for $x in () let $y := 1 div 0 where $y return $x", "stdout": "()\n"},
+    {"expr": "for $x in (1,2) let $y := $x + 1 where $y eq 3 return ($x,$y)", "stdout": "2\n3\n"},
+    {"expr": "for $x in 1 let $y := 1 div 0 where false return $x", "stdout": "", "exit_code": 2, "stderr": "[rumblet] DynamicError: division or remainder by zero\n"},
+    {"expr": "let $x := $y for $y in 1 return $x", "stdout": "", "exit_code": 2, "stderr": "[rumblet] StaticError: unbound variable: $y\n"},
+    {"expr": "for $x in 1 where true let $y := 2 return $y", "stdout": "", "exit_code": 2, "stderr": "[rumblet] StaticError: invalid syntax at line 1, column 24\n"},
+    {
+      "name": "nested_return",
+      "expr": "for $base in (2,4) return for $n in (1,2,3) where $n lt $base return {\"base\":$base,\"pair\":[$n,$base * $n]}",
+      "stdout": "{\"base\":2,\"pair\":[1,2]}\n{\"base\":4,\"pair\":[1,4]}\n{\"base\":4,\"pair\":[2,8]}\n{\"base\":4,\"pair\":[3,12]}\n"
     },
     {
-      "expr": "let $seq := (1, 2, 3) return count(tail($seq))",
-      "exit_code": 0,
-      "stdout": "2\n",
-      "stderr": ""
+      "expr": "for $base in (2,4) let $rows := for $n in (1,3) where $n lt $base return [ $base, $n ] where $base gt 2 return $rows",
+      "stdout": "[4,1]\n[4,3]\n"
     },
     {
-      "expr": "if (false) then head() else 42",
+      "expr": "let $x := 5 for $row in for $x in ($x,$x + 1) return [$x,$x * 2] return {\"outer\":$x,\"row\":$row}",
+      "stdout": "{\"outer\":5,\"row\":[5,10]}\n{\"outer\":5,\"row\":[6,12]}\n"
+    },
+    {
+      "expr": "for $x in (1,2) return ((for $x in ($x + 10,$x + 20) return $x), $x)",
+      "stdout": "11\n21\n1\n12\n22\n2\n"
+    },
+    {
+      "expr": "let $rows := for $inner in 1 return $inner return $inner",
+      "stdout": "",
       "exit_code": 2,
-      "stdout": "",
-      "stderr": "[rumblet] StaticError: head expects exactly one argument\n"
+      "stderr": "[rumblet] StaticError: unbound variable: $inner\n"
     },
     {
-      "expr": "count(1 div 0, 2)",
+      "expr": "for $outer in () return for $inner in $missing return $outer",
+      "stdout": "",
       "exit_code": 2,
-      "stdout": "",
-      "stderr": "[rumblet] StaticError: count expects exactly one argument\n"
-    },
-    {
-      "expr": "missing()",
-      "exit_code": 2,
-      "stdout": "",
-      "stderr": "[rumblet] StaticError: unknown function: missing\n"
-    },
-    {
-      "expr": "json-file()",
-      "exit_code": 2,
-      "stdout": "",
-      "stderr": "[rumblet] StaticError: invalid syntax at line 1, column 5\n"
-    },
-    {
-      "expr": "if (false) then missing(1, 2) else 42",
-      "exit_code": 2,
-      "stdout": "",
-      "stderr": "[rumblet] StaticError: unknown function: missing\n"
-    },
-    {
-      "expr": "missing(1,)",
-      "exit_code": 2,
-      "stdout": "",
-      "stderr": "[rumblet] StaticError: invalid syntax at line 1, column 11\n"
-    },
-    {
-      "expr": "gather (mark((1, 2)), mark(()), mark(null), zero())",
-      "registered": true,
-      "stdout": "1\n2\nnull\n0\n",
-      "calls": [["mark", [[1, 2]]], ["mark", [[]]], ["mark", [[null]]], ["zero", []], ["gather", [[1, 2], [], [null], [0]]]]
-    },
-    {
-      "expr": "for $x in (3,4) return gather($x, $x + 1)",
-      "registered": true,
-      "stdout": "3\n4\n4\n5\n",
-      "calls": [["gather", [[3], [4]]], ["gather", [[4], [5]]]]
-    },
-    {
-      "expr": "gather(mark(1), 1 div 0, mark(3))",
-      "registered": true,
-      "stdout": "",
-      "dynamic_error": "division or remainder by zero",
-      "calls": [["mark", [[1]]]]
-    },
-    {
-      "expr": "gather()",
-      "registered": true,
-      "stdout": "()\n",
-      "calls": [["gather", []]]
+      "stderr": "[rumblet] StaticError: unbound variable: $missing\n"
     }
   ]
 }

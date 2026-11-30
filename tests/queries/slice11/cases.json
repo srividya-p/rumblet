@@ -1,27 +1,149 @@
 {
-  "summary": "Compute effective boolean values and evaluate eager, left-to-right and, or, and not expressions per §10.",
+  "summary": "Navigate objects and arrays with chained postfix lookups, zero-based indexes, and empty results for missing values.",
   "cases": [
-    {"expr": "()", "result": false},
-    {"expr": "true", "result": true},
-    {"expr": "false", "result": false},
-    {"expr": "((), true, ())", "result": true},
-    {"expr": "0", "error": "DynamicError"},
-    {"expr": "\"\"", "error": "DynamicError"},
-    {"expr": "null", "error": "DynamicError"},
-    {"expr": "[]", "error": "DynamicError"},
-    {"expr": "{}", "error": "DynamicError"},
-    {"expr": "(true, false)", "error": "DynamicError"},
-    {"expr": "(true, null)", "error": "DynamicError"},
-    {"expr": "true and true and false", "stdout": "false\n"},
-    {"expr": "false or () or true", "stdout": "true\n"},
-    {"expr": "true or false and false", "stdout": "true\n"},
-    {"expr": "not((), true) and false", "stdout": "false\n"},
-    {"expr": "not(()) or false, not(true), not(false)", "stdout": "true\nfalse\ntrue\n"},
-    {"expr": "[true and true, {\"value\": not(())}]", "stdout": "[true,{\"value\":true}]\n"},
-    {"expr": "false and 0", "stdout": "", "stderr": "[rumblet] DynamicError: effective boolean value requires an empty sequence or a single boolean\n", "exit_code": 2},
-    {"expr": "true or null", "stdout": "", "stderr": "[rumblet] DynamicError: effective boolean value requires an empty sequence or a single boolean\n", "exit_code": 2},
-    {"expr": "left() and right(), right() or left()", "registered": true, "stdout": "false\ntrue\n", "calls": ["left", "right", "right", "left"]},
-    {"expr": "not(true, false)", "stdout": "", "stderr": "[rumblet] DynamicError: effective boolean value requires an empty sequence or a single boolean\n", "exit_code": 2},
-    {"expr": "not true", "stdout": "", "stderr": "[rumblet] StaticError: invalid syntax at line 1, column 5\n", "exit_code": 2}
+    {
+      "expr": "[10,20][if (false) then 0 else 1]",
+      "stdout": "20\n",
+      "stderr": "",
+      "exit_code": 0
+    },
+    {
+      "expr": "(if (true) then {\"x\":7} else {}).x",
+      "stdout": "7\n",
+      "stderr": "",
+      "exit_code": 0
+    },
+    {
+      "expr": "{\"where\":[{\"first name\":\"Ada\"}]}.where[0].\"first name\"",
+      "stdout": "\"Ada\"\n",
+      "stderr": "",
+      "exit_code": 0
+    },
+    {
+      "expr": "{\"a\":1}.\"\\u0061\"",
+      "stdout": "1\n",
+      "stderr": "",
+      "exit_code": 0
+    },
+    {
+      "expr": "{\"null\":5}.null",
+      "stdout": "5\n",
+      "stderr": "",
+      "exit_code": 0
+    },
+    {
+      "expr": "{\"x\":1}.X",
+      "stdout": "()\n",
+      "stderr": "",
+      "exit_code": 0
+    },
+    {
+      "expr": "-[10,20][0 + 1]",
+      "stdout": "-20\n",
+      "stderr": "",
+      "exit_code": 0
+    },
+    {
+      "expr": "head(([10,20], []))[1.0]",
+      "stdout": "20\n",
+      "stderr": "",
+      "exit_code": 0
+    },
+    {
+      "expr": "let $a := [10,20] let $i := 1 return $a[$i]",
+      "stdout": "20\n",
+      "stderr": "",
+      "exit_code": 0
+    },
+    {
+      "expr": "({\"x\":null}.missing[1 div 0], {\"x\":null}.x)",
+      "stdout": "null\n",
+      "stderr": "",
+      "exit_code": 0
+    },
+    {
+      "expr": "[null][0]",
+      "stdout": "null\n",
+      "stderr": "",
+      "exit_code": 0
+    },
+    {
+      "expr": "[10][-1], [10][1], [10][1e308], [][0]",
+      "stdout": "()\n",
+      "stderr": "",
+      "exit_code": 0
+    },
+    {
+      "expr": "().a[1 div 0]",
+      "stdout": "()\n",
+      "stderr": "",
+      "exit_code": 0
+    },
+    {
+      "expr": "[10][0, 0]",
+      "stdout": "",
+      "stderr": "[rumblet] DynamicError: array index must contain exactly one whole-valued number\n",
+      "exit_code": 2
+    },
+    {
+      "expr": "[10][()]",
+      "stdout": "",
+      "stderr": "[rumblet] DynamicError: array index must contain exactly one whole-valued number\n",
+      "exit_code": 2
+    },
+    {
+      "expr": "[10][\"0\"]",
+      "stdout": "",
+      "stderr": "[rumblet] DynamicError: array index must contain exactly one whole-valued number\n",
+      "exit_code": 2
+    },
+    {
+      "expr": "[10][0.5]",
+      "stdout": "",
+      "stderr": "[rumblet] DynamicError: array index must contain exactly one whole-valued number\n",
+      "exit_code": 2
+    },
+    {
+      "expr": "[10][true]",
+      "stdout": "",
+      "stderr": "[rumblet] DynamicError: array index must contain exactly one whole-valued number\n",
+      "exit_code": 2
+    },
+    {
+      "expr": "null.a",
+      "stdout": "",
+      "stderr": "[rumblet] DynamicError: object lookup input must be empty or contain exactly one object\n",
+      "exit_code": 2
+    },
+    {
+      "expr": "({\"a\":1}, {\"a\":2}).a",
+      "stdout": "",
+      "stderr": "[rumblet] DynamicError: object lookup input must be empty or contain exactly one object\n",
+      "exit_code": 2
+    },
+    {
+      "expr": "{}[1 div 0]",
+      "stdout": "",
+      "stderr": "[rumblet] DynamicError: array lookup input must be empty or contain exactly one array\n",
+      "exit_code": 2
+    },
+    {
+      "expr": "([1], [2])[0]",
+      "stdout": "",
+      "stderr": "[rumblet] DynamicError: array lookup input must be empty or contain exactly one array\n",
+      "exit_code": 2
+    },
+    {
+      "expr": "{}.",
+      "stdout": "",
+      "stderr": "[rumblet] StaticError: invalid syntax at line 1, column 4\n",
+      "exit_code": 2
+    },
+    {
+      "expr": "()[$unbound]",
+      "stdout": "",
+      "stderr": "[rumblet] StaticError: unbound variable: $unbound\n",
+      "exit_code": 2
+    }
   ]
 }

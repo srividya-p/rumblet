@@ -114,8 +114,11 @@ class QueryLimitTests(unittest.TestCase):
     def test_query_cases(self):
         for index, case in enumerate(CASES, start=1):
             with self.subTest(case=index):
+                expression = case["expr"]
+                if "repeat_suffix" in case:
+                    expression += case["repeat_suffix"] * case["repetitions"]
                 result = subprocess.run(
-                    [sys.executable, "-m", "rumblet", "run", "--expr", case["expr"]],
+                    [sys.executable, "-m", "rumblet", "run", "--expr", expression],
                     cwd=ROOT,
                     env={**os.environ, "PYTHONINTMAXSTRDIGITS": "4300"},
                     capture_output=True,
