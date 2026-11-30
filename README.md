@@ -3,15 +3,37 @@
 A local Python toy query engine. Behavior is defined exclusively by
 `mini-data-model.html` and `mini-query-language.html`.
 
+## Query evaluation
+
+```mermaid
+block
+    columns 3
+    query["Query text<br/>from --expr or --file"] space output["CLI output"]
+    gap1["&nbsp;<br/>&nbsp;"] space:2
+    parsed["Lark parse tree"] space sequence["Result sequence"]
+    gap2["&nbsp;<br/>&nbsp;"] space:2
+    expression["Rumblet expression tree"] gutter["&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;"] plan["Runtime iterator plan"]
+
+    query -- "Lex and parse<br/>with Lark" --> parsed
+    parsed -- "Build expression nodes<br/>and drop grammar wrappers" --> expression
+    expression -- "Check variable scope,<br/>resolve functions,<br/>and build iterators" --> plan
+    plan -- "Open, pull with next(),<br/>then close" --> sequence
+    sequence -- "Print JSON values, one per line,<br/>or () for an empty sequence" --> output
+
+    classDef spacer fill:none,stroke:none
+    class gap1,gap2,gutter spacer
+```
+
 ## Unit tests
 
 Use the local uv-managed virtual environment. Rumblet requires Python 3.12
-or newer and has no package dependencies. Run these commands from the repo root.
+or newer and uses Lark to parse queries. Run these commands from the repo root
+after syncing the environment with `uv sync`.
 
 ```bash
 $ python -m unittest discover -s tests -q
 ----------------------------------------------------------------------
-Ran 76 tests in 4.230s
+Ran 80 tests
 
 OK
 ```
@@ -47,8 +69,8 @@ The CLI also supports the built-in sequence functions `count`, `head`,
 
 ### Slice 00: initialization
 
-Slice 00 established the package, CLI scaffold, and tests. The engine now
-parses a query into an abstract syntax tree, builds runtime iterators
+Slice 00 established the package, CLI scaffold, and tests. The engine builds
+a Rumblet expression tree from the query, builds runtime iterators
 (`open` / `next` / `close` / `reset`), and collects their output into the
 sequence printed by the CLI.
 
@@ -116,8 +138,9 @@ references with `StaticError` before execution.
 
 ## Slice 05: atomic literal expressions
 
-The parser produces a literal AST node. The engine runs it through
-`LiteralIterator` and collects the single result. Section 6 specifies JSON
+The converter turns a literal in the Lark parse tree into a `LiteralExpr`
+in the Rumblet expression tree. The engine builds a `LiteralIterator` for
+that expression and collects the single result. Section 6 specifies JSON
 syntax for number and double-quoted string literals, including string escapes,
 and the exact spellings `true`, `false`, and `null`. Unary signs are arithmetic
 operators. Number literals are rounded to binary64; non-finite literal values

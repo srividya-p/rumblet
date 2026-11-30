@@ -75,7 +75,7 @@
       "expr": "json-file()",
       "exit_code": 2,
       "stdout": "",
-      "stderr": "[rumblet] StaticError: expected a single atomic literal\n"
+      "stderr": "[rumblet] StaticError: invalid syntax at line 1, column 5\n"
     }
   ]
 }

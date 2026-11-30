@@ -1,0 +1,64 @@
+// Mini Query Language §5 for the expressions implemented by Rumblet.
+?expr: expr_single ("," expr_single)*
+?expr_single: flwor_expr | if_expr | or_expr
+
+flwor_expr: clause+ [where_clause] _RETURN expr_single
+?clause: for_clause | let_clause
+for_clause: _FOR VAR_REF _IN expr_single
+let_clause: _LET VAR_REF _ASSIGN expr_single
+where_clause: _WHERE expr_single
+
+if_expr: _IF "(" expr ")" _THEN expr_single _ELSE expr_single
+?or_expr: and_expr (_OR and_expr)*
+?and_expr: not_expr (_AND not_expr)*
+?not_expr: _NOT "(" expr ")" -> logical_not
+         | comparison
+?comparison: additive
+           | additive VALUE_COMP additive -> value_comparison
+           | additive _INSTANCE _OF TYPE_NAME -> instance_test
+
+?additive: multiplicative (SIGN multiplicative)*
+?multiplicative: unary (MULT_OP unary)*
+?unary: SIGN* primary
+?primary: (STRING | NUMBER | ATOMIC_WORD) -> literal
+        | VAR_REF -> variable_ref
+        | object_constructor
+        | array_constructor
+        | function_call
+        | "(" expr ")"
+        | "(" ")" -> empty_sequence
+
+object_constructor: "{" (object_pair ("," object_pair)*)? "}"
+object_pair: STRING ":" expr_single
+array_constructor: "[" (expr_single ("," expr_single)*)? "]"
+function_call: (NAME | ATOMIC_WORD) "(" (expr_single ("," expr_single)*)? ")"
+
+// Match whole words before falling back to identifiers. Context permits
+// names such as "div" in function-call position.
+_FOR.2: /for(?![a-zA-Z_0-9])/
+_LET.2: /let(?![a-zA-Z_0-9])/
+_IN.2: /in(?![a-zA-Z_0-9])/
+_RETURN.2: /return(?![a-zA-Z_0-9])/
+_WHERE.2: /where(?![a-zA-Z_0-9])/
+_IF.2: /if(?![a-zA-Z_0-9])/
+_THEN.2: /then(?![a-zA-Z_0-9])/
+_ELSE.2: /else(?![a-zA-Z_0-9])/
+_OR.2: /or(?![a-zA-Z_0-9])/
+_AND.2: /and(?![a-zA-Z_0-9])/
+_NOT.2: /not(?![a-zA-Z_0-9])/
+_INSTANCE.2: /instance(?![a-zA-Z_0-9])/
+_OF.2: /of(?![a-zA-Z_0-9])/
+_ASSIGN: ":="
+VALUE_COMP.2: /(?:eq|ne|lt|le|gt|ge)(?![a-zA-Z_0-9])/
+TYPE_NAME.2: /(?:string|number|boolean|null|object|array)(?![a-zA-Z_0-9])/
+ATOMIC_WORD.2: /(?:true|false|null)(?![a-zA-Z_0-9])/
+SIGN: "+" | "-"
+MULT_OP.2: "*" | /(?:div|mod)(?![a-zA-Z_0-9])/
+
+NAME: /[a-zA-Z_][a-zA-Z_0-9]*/
+VAR_REF: "$" NAME
+// Capture complete spellings and let JSON decoding validate them.
+NUMBER: /[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?/
+STRING: /"(?:[^"\\]|\\[\s\S])*"/
+
+%ignore /[ \t\r\n]+/

@@ -12,6 +12,6 @@
     {"expr": "for $x in () return $y", "stdout": "", "exit_code": 2, "stderr": "[rumblet] StaticError: unbound variable: $y\n"},
     {"expr": "(for $x in 1 return $x), $x", "stdout": "", "exit_code": 2, "stderr": "[rumblet] StaticError: unbound variable: $x\n"},
     {"expr": "for $x 1 return $x", "stdout": "", "exit_code": 2, "stderr": "[rumblet] StaticError: expected 'in' after for variable\n"},
-    {"expr": "for $x in 1", "stdout": "", "exit_code": 2, "stderr": "[rumblet] StaticError: expected 'return' after for clause\n"}
+    {"expr": "for $x in 1", "stdout": "", "exit_code": 2, "stderr": "[rumblet] StaticError: invalid syntax at line 1, column 12\n"}
   ]
 }

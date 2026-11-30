@@ -151,14 +151,14 @@
     {
       "expr": "2 *",
       "stdout": "",
-      "stderr": "[rumblet] StaticError: expected a single atomic literal\n",
+      "stderr": "[rumblet] StaticError: invalid syntax at line 1, column 4\n",
       "exit_code": 2,
       "error_type": "StaticError"
     },
     {
       "expr": "2 divinity 1",
       "stdout": "",
-      "stderr": "[rumblet] StaticError: unexpected token after expression\n",
+      "stderr": "[rumblet] StaticError: invalid syntax at line 1, column 3\n",
       "exit_code": 2,
       "error_type": "StaticError"
     }

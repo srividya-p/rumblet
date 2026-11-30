@@ -16,7 +16,7 @@
     {"expr": "(let $x := 1 return $x), $x", "stdout": "", "exit_code": 2, "stderr": "[rumblet] StaticError: unbound variable: $x\n"},
     {"expr": "let $x := 1 div 0 return 7", "stdout": "", "exit_code": 2, "stderr": "[rumblet] DynamicError: division or remainder by zero\n"},
     {"expr": "let $x : = 1 return $x", "stdout": "", "exit_code": 2, "stderr": "[rumblet] StaticError: expected ':=' after let variable\n"},
-    {"expr": "let $x := 1", "stdout": "", "exit_code": 2, "stderr": "[rumblet] StaticError: expected 'return' after let clauses\n"},
+    {"expr": "let $x := 1", "stdout": "", "exit_code": 2, "stderr": "[rumblet] StaticError: invalid syntax at line 1, column 12\n"},
     {"expr": "$items", "stdout": "", "exit_code": 2, "stderr": "[rumblet] StaticError: unbound variable: $items\n"},
     {"expr": "if (true) then 1 else $missing", "stdout": "", "exit_code": 2, "stderr": "[rumblet] StaticError: unbound variable: $missing\n"},
     {"expr": "1 div 0, $missing", "stdout": "", "exit_code": 2, "stderr": "[rumblet] StaticError: unbound variable: $missing\n"},

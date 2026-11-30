@@ -12,6 +12,6 @@
     {"expr": "let $x := (true,false) where $x return $x", "stdout": "", "exit_code": 2, "stderr": "[rumblet] DynamicError: effective boolean value requires an empty sequence or a single boolean\n"},
     {"expr": "for $x in () where $missing return $x", "stdout": "", "exit_code": 2, "stderr": "[rumblet] StaticError: unbound variable: $missing\n"},
     {"expr": "let $x := 1 where false return $missing", "stdout": "", "exit_code": 2, "stderr": "[rumblet] StaticError: unbound variable: $missing\n"},
-    {"expr": "for $x in 1 where true", "stdout": "", "exit_code": 2, "stderr": "[rumblet] StaticError: expected 'return' after for clause\n"}
+    {"expr": "for $x in 1 where true", "stdout": "", "exit_code": 2, "stderr": "[rumblet] StaticError: invalid syntax at line 1, column 23\n"}
   ]
 }

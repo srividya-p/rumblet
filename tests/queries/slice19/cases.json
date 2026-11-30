@@ -53,7 +53,7 @@
       "expr": "json-file()",
       "exit_code": 2,
       "stdout": "",
-      "stderr": "[rumblet] StaticError: expected a single atomic literal\n"
+      "stderr": "[rumblet] StaticError: invalid syntax at line 1, column 5\n"
     },
     {
       "expr": "if (false) then missing(1, 2) else 42",
@@ -65,7 +65,7 @@
       "expr": "missing(1,)",
       "exit_code": 2,
       "stdout": "",
-      "stderr": "[rumblet] StaticError: expected a single atomic literal\n"
+      "stderr": "[rumblet] StaticError: invalid syntax at line 1, column 11\n"
     },
     {
       "expr": "gather (mark((1, 2)), mark(()), mark(null), zero())",

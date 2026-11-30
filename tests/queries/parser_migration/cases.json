@@ -1,0 +1,12 @@
+{
+  "summary": "Lark parser compatibility for precedence, comma boundaries, FLWOR lowering, and syntax diagnostics.",
+  "cases": [
+    {"expr": "((10 - 3 - 2)), 2 + 3 * 4, ()", "stdout": "5\n14\n", "stderr": "", "exit_code": 0},
+    {"expr": "count((1, 2)), [1, 2]", "stdout": "2\n[1,2]\n", "stderr": "", "exit_code": 0},
+    {"expr": "for $x in (for $y in (1, 2) return $y) let $a := $x let $b := $a + 1 where $b eq 3 return $b", "stdout": "3\n", "stderr": "", "exit_code": 0},
+    {"expr": "let $if := 2 return $if div 2", "stdout": "1\n", "stderr": "", "exit_code": 0},
+    {"expr": "1 div2", "stdout": "", "stderr": "[rumblet] StaticError: invalid syntax at line 1, column 3\n", "exit_code": 2},
+    {"expr": "1 +\n  @", "stdout": "", "stderr": "[rumblet] StaticError: invalid syntax at line 2, column 3\n", "exit_code": 2},
+    {"expr": "(1,\n  ", "stdout": "", "stderr": "[rumblet] StaticError: invalid syntax at line 2, column 3\n", "exit_code": 2}
+  ]
+}

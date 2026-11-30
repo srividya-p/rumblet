@@ -62,14 +62,14 @@
     {
       "expr": "{1: 2}",
       "stdout": "",
-      "stderr": "[rumblet] StaticError: expected a string literal as an object pair name\n",
+      "stderr": "[rumblet] StaticError: invalid syntax at line 1, column 2\n",
       "exit_code": 2,
       "error_type": "StaticError"
     },
     {
       "expr": "{(\"a\"): 2}",
       "stdout": "",
-      "stderr": "[rumblet] StaticError: expected a string literal as an object pair name\n",
+      "stderr": "[rumblet] StaticError: invalid syntax at line 1, column 2\n",
       "exit_code": 2,
       "error_type": "StaticError"
     },
@@ -83,21 +83,21 @@
     {
       "expr": "{\"a\": 1",
       "stdout": "",
-      "stderr": "[rumblet] StaticError: expected a closing brace\n",
+      "stderr": "[rumblet] StaticError: invalid syntax at line 1, column 8\n",
       "exit_code": 2,
       "error_type": "StaticError"
     },
     {
       "expr": "{\"a\": 1,}",
       "stdout": "",
-      "stderr": "[rumblet] StaticError: expected a string literal as an object pair name\n",
+      "stderr": "[rumblet] StaticError: invalid syntax at line 1, column 9\n",
       "exit_code": 2,
       "error_type": "StaticError"
     },
     {
       "expr": "{\"a\": 1, 2}",
       "stdout": "",
-      "stderr": "[rumblet] StaticError: expected a string literal as an object pair name\n",
+      "stderr": "[rumblet] StaticError: invalid syntax at line 1, column 10\n",
       "exit_code": 2,
       "error_type": "StaticError"
     }

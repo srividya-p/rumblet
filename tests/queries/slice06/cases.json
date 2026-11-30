@@ -52,25 +52,25 @@
     {
       "expr": "(",
       "stdout": "",
-      "stderr": "[rumblet] StaticError: expected a closing parenthesis\n",
+      "stderr": "[rumblet] StaticError: invalid syntax at line 1, column 2\n",
       "exit_code": 2
     },
     {
       "expr": "((1)",
       "stdout": "",
-      "stderr": "[rumblet] StaticError: expected a closing parenthesis\n",
+      "stderr": "[rumblet] StaticError: invalid syntax at line 1, column 5\n",
       "exit_code": 2
     },
     {
       "expr": "(1))",
       "stdout": "",
-      "stderr": "[rumblet] StaticError: unexpected token after expression\n",
+      "stderr": "[rumblet] StaticError: invalid syntax at line 1, column 4\n",
       "exit_code": 2
     },
     {
       "expr": "(1) (2)",
       "stdout": "",
-      "stderr": "[rumblet] StaticError: unexpected token after expression\n",
+      "stderr": "[rumblet] StaticError: invalid syntax at line 1, column 5\n",
       "exit_code": 2
     },
     {

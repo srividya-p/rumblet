@@ -67,13 +67,13 @@
     {
       "expr": "",
       "stdout": "",
-      "stderr": "[rumblet] StaticError: expected a single atomic literal\n",
+      "stderr": "[rumblet] StaticError: invalid syntax at line 1, column 1\n",
       "exit_code": 2
     },
     {
       "expr": "'hello'",
       "stdout": "",
-      "stderr": "[rumblet] StaticError: expected a single atomic literal\n",
+      "stderr": "[rumblet] StaticError: invalid syntax at line 1, column 1\n",
       "exit_code": 2
     },
     {
@@ -85,7 +85,7 @@
     {
       "expr": "1e",
       "stdout": "",
-      "stderr": "[rumblet] StaticError: unexpected token after expression\n",
+      "stderr": "[rumblet] StaticError: invalid syntax at line 1, column 2\n",
       "exit_code": 2
     },
     {
@@ -97,7 +97,7 @@
     {
       "expr": "-Infinity",
       "stdout": "",
-      "stderr": "[rumblet] StaticError: expected a single atomic literal\n",
+      "stderr": "[rumblet] StaticError: invalid syntax at line 1, column 10\n",
       "exit_code": 2
     },
     {
@@ -115,13 +115,13 @@
     {
       "expr": "true false",
       "stdout": "",
-      "stderr": "[rumblet] StaticError: unexpected token after expression\n",
+      "stderr": "[rumblet] StaticError: invalid syntax at line 1, column 6\n",
       "exit_code": 2
     },
     {
       "expr": "nullx",
       "stdout": "",
-      "stderr": "[rumblet] StaticError: invalid atomic literal\n",
+      "stderr": "[rumblet] StaticError: invalid syntax at line 1, column 6\n",
       "exit_code": 2
     }
   ]

@@ -22,6 +22,6 @@
     {"expr": "true or null", "stdout": "", "stderr": "[rumblet] DynamicError: effective boolean value requires an empty sequence or a single boolean\n", "exit_code": 2},
     {"expr": "left() and right(), right() or left()", "registered": true, "stdout": "false\ntrue\n", "calls": ["left", "right", "right", "left"]},
     {"expr": "not(true, false)", "stdout": "", "stderr": "[rumblet] DynamicError: effective boolean value requires an empty sequence or a single boolean\n", "exit_code": 2},
-    {"expr": "not true", "stdout": "", "stderr": "[rumblet] StaticError: expected '(' after not\n", "exit_code": 2}
+    {"expr": "not true", "stdout": "", "stderr": "[rumblet] StaticError: invalid syntax at line 1, column 5\n", "exit_code": 2}
   ]
 }

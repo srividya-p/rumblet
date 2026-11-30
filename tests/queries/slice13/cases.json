@@ -9,6 +9,6 @@
     {"expr": "(1, 2) instance of number", "stdout": "", "stderr": "[rumblet] DynamicError: instance of operand must contain exactly one value\n", "exit_code": 2},
     {"expr": "1 instance of integer", "stdout": "", "stderr": "[rumblet] StaticError: expected a built-in type name after 'instance of'\n", "exit_code": 2},
     {"expr": "1 instance number", "stdout": "", "stderr": "[rumblet] StaticError: expected 'of' after 'instance'\n", "exit_code": 2},
-    {"expr": "1 instance of number instance of boolean", "stdout": "", "stderr": "[rumblet] StaticError: unexpected token after expression\n", "exit_code": 2}
+    {"expr": "1 instance of number instance of boolean", "stdout": "", "stderr": "[rumblet] StaticError: invalid syntax at line 1, column 22\n", "exit_code": 2}
   ]
 }

@@ -1,11 +1,19 @@
-"""Parse query expressions into AST nodes."""
+"""Parse queries with Lark and convert its parse trees to Rumblet expression trees."""
 from __future__ import annotations
 
 import json
-import re
-from collections.abc import Generator, Iterator
 from dataclasses import dataclass
+from functools import cache
 from itertools import groupby
+
+from lark import Lark
+from lark.exceptions import (
+    UnexpectedCharacters,
+    UnexpectedInput,
+    UnexpectedToken,
+    VisitError,
+)
+from lark.visitors import Transformer_NonRecursive
 
 from rumblet.errors import StaticError
 from rumblet.values import NULL, AtomicValue, BooleanValue, NumberValue, StringValue
@@ -106,100 +114,78 @@ Expr = (
     | VariableRefExpr | LetExpr | ForExpr | FunctionCallExpr
 )
 
-type _ParseFrame = Generator[_ParseFrame, Expr | None, Expr]
-
-_IDENTIFIER = r'[a-zA-Z_][a-zA-Z_0-9]*'
-_TOKEN = re.compile(
-    r'[ \t\r\n]+|"(?:[^"\\]|\\[\s\S])*"|'
-    r'[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?|'
-    rf':=|\$?{_IDENTIFIER}|[\s\S]'
-)
+@cache
+def _query_parser() -> Lark:
+    return Lark.open(
+        "query.lark", rel_to=__file__, start="expr",
+        parser="lalr", lexer="contextual", maybe_placeholders=True,
+    )
 
 
 def parse(expression: str) -> Expr:
-    tokens = (part.group() for part in _TOKEN.finditer(expression)
-              if part.group()[0] not in " \t\r\n")
-    parser = _Parser(tokens)
-    node = _run_frames(parser.comma())
-    if parser.current:
-        raise StaticError("unexpected token after expression")
-    return node
+    try:
+        tree = _query_parser().parse(expression)
+        return _ExpressionTreeBuilder().transform(tree)
+    except UnexpectedInput as error:
+        raise StaticError(_syntax_message(error, expression)) from error
+    except VisitError as error:
+        if isinstance(error.orig_exc, StaticError):
+            raise error.orig_exc from None
+        raise
 
 
-def _run_frames(root: _ParseFrame) -> Expr:
-    """Resume grammar rules on a heap-backed stack at nesting boundaries."""
-    frames = [root]
-    result = None
-    while frames:
-        try:
-            child = frames[-1].send(result)
-        except StopIteration as completed:
-            frames.pop()
-            result = completed.value
-        else:
-            frames.append(child)
-            result = None
-    return result
+_EXPECTED_SYNTAX = {
+    "_IN": "expected 'in' after for variable",
+    "_ASSIGN": "expected ':=' after let variable",
+    "_ELSE": "expected 'else' after then branch",
+    "_THEN": "expected 'then' after if test",
+    "_OF": "expected 'of' after 'instance'",
+    "TYPE_NAME": "expected a built-in type name after 'instance of'",
+    "COLON": "expected ':' after object pair name",
+}
 
 
-class _Parser:
-    # Delegate within one precedence ladder. Yield a separate frame when
-    # entering a nested Expr or ExprSingle so nesting does not grow that ladder.
-    def __init__(self, tokens: Iterator[str]) -> None:
-        self.tokens = tokens
-        self.current = next(tokens, "")
+def _syntax_message(error: UnexpectedInput, expression: str) -> str:
+    expected = error.allowed if isinstance(error, UnexpectedCharacters) else error.expected
+    if len(expected) == 1:
+        message = _EXPECTED_SYNTAX.get(next(iter(expected)))
+        if message is not None:
+            return message
+    if (
+        isinstance(error, UnexpectedCharacters)
+        and "VAR_REF" in expected
+        and expression[error.pos_in_stream] == "$"
+    ):
+        return "expected a variable name immediately after '$'"
+    if isinstance(error, UnexpectedToken) and error.token.type == "$END":
+        line = expression.count("\n") + 1
+        column = len(expression) - expression.rfind("\n")
+    else:
+        line, column = error.line, error.column
+    return f"invalid syntax at line {line}, column {column}"
 
-    def advance(self) -> str:
-        token = self.current
-        self.current = next(self.tokens, "")
-        return token
 
-    def comma(self) -> _ParseFrame:
-        first = yield from self.expr_single()
-        if self.current != ",":
-            return first
-        operands = [first]
-        while self.current == ",":
-            self.advance()
-            operands.append((yield from self.expr_single()))
+class _ExpressionTreeBuilder(Transformer_NonRecursive):
+    """Lower grammar rules into the expression nodes used by the iterator planner."""
+
+    def expr(self, operands):
         return CommaExpr(tuple(operands))
 
-    def expr_single(self) -> _ParseFrame:
-        if self.current in ("for", "let"):
-            return (yield from self.flwor_expr())
-        if self.current == "if":
-            return (yield from self.conditional())
-        return (yield from self.or_expr())
+    def for_clause(self, children):
+        name, source = children
+        return ("for", name[1:], source)
 
-    def variable_name(self, clause: str) -> str:
-        if not self.current.startswith("$") or self.current == "$":
-            raise StaticError(f"expected a variable name after '{clause}'")
-        return self.advance()[1:]
+    def let_clause(self, children):
+        name, binding = children
+        return ("let", name[1:], binding)
 
-    def flwor_expr(self) -> _ParseFrame:
-        clauses = []
-        while self.current in ("for", "let"):
-            kind = self.advance()
-            name = self.variable_name(kind)
-            if kind == "for" and self.current != "in":
-                raise StaticError("expected 'in' after for variable")
-            if kind == "let" and self.current != ":=":
-                raise StaticError("expected ':=' after let variable")
-            self.advance()
-            binding = yield self.expr_single()
-            clauses.append((kind, name, binding))
-        where_expr = yield from self.optional_where()
-        if self.current != "return":
-            if all(kind == "let" for kind, _, _ in clauses):
-                raise StaticError("expected 'return' after let clauses")
-            if len(clauses) == 1:
-                raise StaticError("expected 'return' after for clause")
-            raise StaticError("expected 'return' after FLWOR clauses")
-        self.advance()
-        result = yield self.expr_single()
+    def where_clause(self, children):
+        (predicate,) = children
+        return predicate
 
-        # Lower the clause chain from right to left. Only the innermost
-        # clause sees the complete tuple, so it owns the where predicate.
+    def flwor_expr(self, children):
+        *clauses, where_expr, result = children
+        # Only the innermost clause sees the complete tuple.
         for kind, group in groupby(reversed(clauses), key=lambda clause: clause[0]):
             if kind == "let":
                 bindings = [(name, binding) for _, name, binding in group]
@@ -211,181 +197,78 @@ class _Parser:
                     where_expr = None
         return result
 
-    def optional_where(self) -> Generator[_ParseFrame, Expr | None, Expr | None]:
-        if self.current == "where":
-            self.advance()
-            return (yield self.expr_single())
-        return None
+    def if_expr(self, children):
+        return IfExpr(*children)
 
-    def conditional(self) -> _ParseFrame:
-        self.advance()
-        if self.current != "(":
-            raise StaticError("expected '(' after 'if'")
-        self.advance()
-        test = yield self.comma()
-        if self.current != ")":
-            raise StaticError("expected ')' after if test")
-        self.advance()
-        if self.current != "then":
-            raise StaticError("expected 'then' after if test")
-        self.advance()
-        then_branch = yield self.expr_single()
-        if self.current != "else":
-            raise StaticError("expected 'else' after then branch")
-        self.advance()
-        else_branch = yield self.expr_single()
-        return IfExpr(test, then_branch, else_branch)
+    def or_expr(self, operands):
+        return self._logical_chain("or", operands)
 
-    def or_expr(self) -> _ParseFrame:
-        node = yield from self.and_expr()
-        while self.current == "or":
-            self.advance()
-            right = yield from self.and_expr()
-            node = LogicalExpr("or", (node, right))
-        return node
+    def and_expr(self, operands):
+        return self._logical_chain("and", operands)
 
-    def and_expr(self) -> _ParseFrame:
-        node = yield from self.not_expr()
-        while self.current == "and":
-            self.advance()
-            right = yield from self.not_expr()
-            node = LogicalExpr("and", (node, right))
-        return node
+    @staticmethod
+    def _logical_chain(operator, operands):
+        first, *rest = operands
+        for operand in rest:
+            first = LogicalExpr(operator, (first, operand))
+        return first
 
-    def not_expr(self) -> _ParseFrame:
-        if self.current != "not":
-            return (yield from self.comparison())
-        self.advance()
-        if self.current != "(":
-            raise StaticError("expected '(' after not")
-        self.advance()
-        operand = yield self.comma()
-        if self.current != ")":
-            raise StaticError("expected ')' after not operand")
-        self.advance()
-        return LogicalExpr("not", (operand,))
+    def logical_not(self, operands):
+        return LogicalExpr("not", tuple(operands))
 
-    def comparison(self) -> _ParseFrame:
-        left = yield from self.additive()
-        if self.current in ("eq", "ne", "lt", "le", "gt", "ge"):
-            operator = self.advance()
-            right = yield from self.additive()
-            return ComparisonExpr(operator, left, right)
-        if self.current == "instance":
-            self.advance()
-            if self.current != "of":
-                raise StaticError("expected 'of' after 'instance'")
-            self.advance()
-            if self.current not in ("string", "number", "boolean", "null", "object", "array"):
-                raise StaticError("expected a built-in type name after 'instance of'")
-            return InstanceOfExpr(left, self.advance())
-        return left
+    def value_comparison(self, children):
+        left, operator, right = children
+        return ComparisonExpr(str(operator), left, right)
 
-    def additive(self) -> _ParseFrame:
-        first = yield from self.multiplicative()
-        steps = []
-        while self.current in ("+", "-"):
-            operator = self.advance()
-            operand = yield from self.multiplicative()
-            steps.append((operator, operand))
-        return ArithmeticChainExpr(first, tuple(steps)) if steps else first
+    def instance_test(self, children):
+        operand, type_name = children
+        return InstanceOfExpr(operand, str(type_name))
 
-    def multiplicative(self) -> _ParseFrame:
-        first = yield from self.unary()
-        steps = []
-        while self.current in ("*", "div", "mod"):
-            operator = self.advance()
-            operand = yield from self.unary()
-            steps.append((operator, operand))
-        return ArithmeticChainExpr(first, tuple(steps)) if steps else first
+    def additive(self, children):
+        return self._arithmetic_chain(children)
 
-    def unary(self) -> _ParseFrame:
-        operators = []
-        while self.current in ("+", "-"):
-            operators.append(self.advance())
-        node = yield from self.primary()
+    def multiplicative(self, children):
+        return self._arithmetic_chain(children)
+
+    @staticmethod
+    def _arithmetic_chain(children):
+        first, *steps = children
+        pairs = zip(steps[::2], steps[1::2], strict=True)
+        return ArithmeticChainExpr(first, tuple((str(operator), operand) for operator, operand in pairs))
+
+    def unary(self, children):
+        *operators, node = children
         for operator in reversed(operators):
-            node = ArithmeticExpr(operator, (node,))
+            node = ArithmeticExpr(str(operator), (node,))
         return node
 
-    def primary(self) -> _ParseFrame:
-        if self.current == "$":
-            raise StaticError("expected a variable name immediately after '$'")
-        if self.current.startswith("$"):
-            return VariableRefExpr(self.advance()[1:])
-        if self.current == "{":
-            return (yield from self.object_constructor())
-        if self.current == "[":
-            return (yield from self.array_constructor())
-        if self.current == "(":
-            self.advance()
-            if self.current == ")":
-                self.advance()
-                return EmptySequenceExpr()
-            if not self.current:
-                raise StaticError("expected a closing parenthesis")
-            node = yield self.comma()
-            if self.current != ")":
-                raise StaticError("expected a closing parenthesis")
-            self.advance()
-            return node
-        token = self.advance()
-        if self.current == "(" and re.fullmatch(_IDENTIFIER, token):
-            return (yield from self.function_call(token))
+    def literal(self, children):
+        (token,) = children
         return _parse_literal(token)
 
-    def function_call(self, name: str) -> _ParseFrame:
-        self.advance()
-        arguments = []
-        if self.current != ")":
-            arguments.append((yield self.expr_single()))
-            while self.current == ",":
-                self.advance()
-                arguments.append((yield self.expr_single()))
-        if self.current != ")":
-            raise StaticError("expected ')' after function arguments")
-        self.advance()
-        return FunctionCallExpr(name, tuple(arguments))
+    def empty_sequence(self, children):
+        return EmptySequenceExpr()
 
-    def object_constructor(self) -> _ParseFrame:
-        self.advance()
-        members = []
-        if self.current != "}":
-            while True:
-                if not self.current.startswith('"'):
-                    raise StaticError("expected a string literal as an object pair name")
-                name = _parse_literal(self.advance()).value.value
-                if self.current != ":":
-                    raise StaticError("expected ':' after object pair name")
-                self.advance()
-                value = yield self.expr_single()
-                members.append((name, value))
-                if self.current != ",":
-                    break
-                self.advance()
-        if self.current != "}":
-            raise StaticError("expected a closing brace")
-        self.advance()
+    def variable_ref(self, children):
+        (name,) = children
+        return VariableRefExpr(name[1:])
+
+    def object_pair(self, children):
+        name, value = children
+        return (_parse_literal(name).value.value, value)
+
+    def object_constructor(self, members):
         return ObjectExpr(tuple(members))
 
-    def array_constructor(self) -> _ParseFrame:
-        self.advance()
-        elements = []
-        if self.current != "]":
-            elements.append((yield self.expr_single()))
-            while self.current == ",":
-                self.advance()
-                elements.append((yield self.expr_single()))
-        if self.current != "]":
-            raise StaticError("expected a closing bracket")
-        self.advance()
+    def array_constructor(self, elements):
         return ArrayExpr(tuple(elements))
+
+    def function_call(self, children):
+        name, *arguments = children
+        return FunctionCallExpr(str(name), tuple(arguments))
 
 
 def _parse_literal(source: str) -> LiteralExpr:
-    if not source or source[0] not in '"-0123456789tfn':
-        raise StaticError("expected a single atomic literal")
-
     try:
         payload = json.loads(source)
         if payload is None:
