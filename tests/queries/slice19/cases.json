@@ -51,6 +51,46 @@
       "stdout": "",
       "exit_code": 2,
       "stderr": "[rumblet] StaticError: unbound variable: $missing\n"
+    },
+    {
+      "example": "examples/slice19/base-offsets.rq",
+      "expr": "let $bases := (2, 4)\nfor $base in $bases\nlet $offsets := (1, 2)\nfor $offset in $offsets\nlet $total := $base + $offset\nwhere $total ge 5\nreturn [{\"total\": $total}, [$base, $offset]]\n",
+      "stdout": "[{\"total\":5},[4,1]]\n[{\"total\":6},[4,2]]\n"
+    },
+    {
+      "example": "examples/slice19/electronics.rq",
+      "expr": "let $products := (\n  { \"name\": \"Laptop\", \"category\": \"electronics\", \"price\": 1200, \"active\": true },\n  { \"name\": \"Mouse\", \"category\": \"electronics\", \"price\": 25, \"active\": true },\n  { \"name\": \"Desk\", \"category\": \"furniture\", \"price\": 300, \"active\": true },\n  { \"name\": \"Monitor\", \"category\": \"electronics\", \"price\": 250, \"active\": false },\n  { \"name\": \"Headphones\", \"category\": \"electronics\", \"price\": 150, \"active\": true }\n)\n\nfor $p in $products\nlet $taxed_price := $p.price * 1.1\nwhere $p.category eq \"electronics\" and $p.price gt 50 and $p.active\nreturn {\n  \"item\": $p.name,\n  \"final_price\": $taxed_price\n}",
+      "stdout": "{\"final_price\":1320,\"item\":\"Laptop\"}\n{\"final_price\":165,\"item\":\"Headphones\"}\n"
+    },
+    {
+      "example": "examples/slice19/nested-for-input.rq",
+      "expr": "let $x := 5\nfor $row in\n  for $x in ($x, $x + 1)\n  return [$x, $x * 2]\nreturn {\"outer\": $x, \"row\": $row}\n",
+      "stdout": "{\"outer\":5,\"row\":[5,10]}\n{\"outer\":5,\"row\":[6,12]}\n"
+    },
+    {
+      "example": "examples/slice19/nested-let.rq",
+      "expr": "for $base in (2, 4)\nlet $rows :=\n  for $n in (1, 3)\n  where $n lt $base\n  return [$base, $n]\nwhere $base gt 2\nreturn $rows\n",
+      "stdout": "[4,1]\n[4,3]\n"
+    },
+    {
+      "example": "examples/slice19/nested-return.rq",
+      "expr": "for $base in (2, 4)\nreturn\n  for $n in (1, 2, 3)\n  where $n lt $base\n  return {\"base\": $base, \"pair\": [$n, $base * $n]}\n",
+      "stdout": "{\"base\":2,\"pair\":[1,2]}\n{\"base\":4,\"pair\":[1,4]}\n{\"base\":4,\"pair\":[2,8]}\n{\"base\":4,\"pair\":[3,12]}\n"
+    },
+    {
+      "example": "examples/slice19/record-navigation.rq",
+      "expr": "for $record in (\n  {\"index\": 0, \"flags\": [true], \"person\": {\"name\": \"Ada\"}},\n  {\"index\": 0, \"person\": {\"name\": \"Skip\"}},\n  {\"index\": 1, \"flags\": [false, true], \"person\": {\"name\": \"Lin\"}}\n)\nlet $index := $record.index\nwhere $record.flags[$index]\nreturn $record.person.name\n",
+      "stdout": "\"Ada\"\n\"Lin\"\n"
+    },
+    {
+      "example": "examples/slice19/tagged-values.rq",
+      "expr": "for $x in (1, 2)\nlet $original := $x\nlet $tags := if ($x eq 1) then (\"low\", \"first\") else \"high\"\nfor $tag in $tags\nlet $x := $x * 10\nreturn {\"tag\": $tag, \"values\": [$original, $x]}\n",
+      "stdout": "{\"tag\":\"low\",\"values\":[1,10]}\n{\"tag\":\"first\",\"values\":[1,10]}\n{\"tag\":\"high\",\"values\":[2,20]}\n"
+    },
+    {
+      "example": "examples/slice19/team-scores.rq",
+      "expr": "for $team in (\"a\", \"b\")\nfor $score in (1, 2, 3)\nwhere $score gt 1 and ($team eq \"a\" or $score eq 3)\nreturn {\"team\": $team, \"scores\": [$score, $score * 10]}\n",
+      "stdout": "{\"scores\":[2,20],\"team\":\"a\"}\n{\"scores\":[3,30],\"team\":\"a\"}\n{\"scores\":[3,30],\"team\":\"b\"}\n"
     }
   ]
 }

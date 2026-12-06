@@ -19,6 +19,24 @@ CASES = json.loads((Path(__file__).parent / "queries/slice19/cases.json").read_t
 
 class FlworTests(unittest.TestCase):
     def test_query_cases(self):
+        examples_root = Path(__file__).resolve().parents[1] / "examples" / "slice19"
+        example_files = sorted(examples_root.glob("*.rq"))
+        example_cases = {
+            case["example"]: case
+            for case in CASES
+            if "example" in case
+        }
+        self.assertEqual(
+            set(example_cases),
+            {path.relative_to(examples_root.parents[1]).as_posix() for path in example_files},
+        )
+        for path in example_files:
+            relative_path = path.relative_to(examples_root.parents[1]).as_posix()
+            self.assertEqual(
+                example_cases[relative_path]["expr"],
+                path.read_text(encoding="utf-8"),
+            )
+
         for case in CASES:
             with self.subTest(expression=case["expr"]):
                 stdout, stderr = io.StringIO(), io.StringIO()
