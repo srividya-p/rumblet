@@ -1,5 +1,5 @@
 {
-  "summary": "Evaluate unary and binary arithmetic with precedence and singleton-number operand validation.",
+  "summary": "Evaluate unary and binary arithmetic with precedence and singleton-number operand validation, including binary64 rounding of floor remainders.",
   "cases": [
     {
       "expr": "2 + 3 * 4",
@@ -52,6 +52,24 @@
     {
       "expr": "7 mod -3",
       "stdout": "-2\n",
+      "stderr": "",
+      "exit_code": 0
+    },
+    {
+      "expr": "-1e-100 mod 1",
+      "stdout": "1\n",
+      "stderr": "",
+      "exit_code": 0
+    },
+    {
+      "expr": "1e-100 mod -1",
+      "stdout": "-1\n",
+      "stderr": "",
+      "exit_code": 0
+    },
+    {
+      "expr": "1 mod 5e-324",
+      "stdout": "0\n",
       "stderr": "",
       "exit_code": 0
     },

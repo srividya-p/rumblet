@@ -320,9 +320,11 @@ ParenthesizedExpr ::= "(" Expr? ")"</code></pre>
     Division (<code>div</code>) is true division. Remainder (<code>mod</code>)
     uses floor division: for operands <code>a</code> and nonzero
     <code>b</code>, <code>a mod b</code> is <code>a - floor(a / b) * b</code>.
-    The result is rounded to binary64 as described above. A nonzero remainder
-    has the sign of the divisor and a magnitude less than the divisor's
-    magnitude. A zero divisor is a dynamic error.
+    The formula is evaluated in exact arithmetic before rounding the result
+    to binary64 as described above. Before rounding, a nonzero remainder has
+    the sign of the divisor and a magnitude less than the divisor's magnitude.
+    Rounding can produce a result equal to the divisor. A zero divisor is a
+    dynamic error.
   </p>
 
   <h2>10 Logic</h2>
