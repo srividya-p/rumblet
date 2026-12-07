@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Mini Query Language</title>
+  <style>
+    body {
+      color: #222;
+      font-family: sans-serif;
+      line-height: 1.45;
+      margin: 0 auto;
+      max-width: 56em;
+      padding: 2em;
+    }
+
+    h1, h2, h3 {
+      color: #005a9c;
+      font-weight: 400;
+    }
+
+    h1 {
+      border-bottom: 1px solid #ccc;
+      font-size: 220%;
+      margin-bottom: .2em;
+    }
+
+    h2 {
+      border-bottom: 1px solid #ccc;
+      margin-top: 1.6em;
+    }
+
+    table {
+      border-collapse: collapse;
+      margin: 1em 0;
+      width: 100%;
+    }
+
+    th, td {
+      border: 1px solid #bbb;
+      padding: .45em .6em;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      background: #f2f2f2;
+    }
+
+    code, pre {
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+
+    pre {
+      background: #f7f7f7;
+      border: 1px solid #ddd;
+      overflow: auto;
+      padding: 1em;
+    }
+
+    .status {
+      background: #f7f7f7;
+      border: 1px solid #ddd;
+      padding: 1em;
+    }
+
+    .note {
+      border-left: .35em solid #005a9c;
+      margin: 1em 0;
+      padding: .2em 1em;
+    }
+
+    .rfc2119 {
+      font-variant: small-caps;
+    }
+  </style>
+</head>
+<body>
+  <h1>Mini Query Language</h1>
+
+  <div class="status">
+    <p>
+      This document defines a small query language over the Mini Data Model.
+      It is intentionally limited to literals, object and array constructors and lookups,
+      arithmetic, boolean logic, value comparison, restricted FLWOR expressions,
+      instance tests, comma expressions, static function calls, and conditionals.
+    </p>
+  </div>
+
+  <h2>Abstract</h2>
+
+  <p>
+    The Mini Query Language is an expression language whose values are strings,
+    numbers, booleans, null, objects, and arrays. It is a small subset inspired
+    by XQuery 3.1, suitable for spec-driven student implementations.
+  </p>
+
+  <h2>1 Introduction</h2>
+
+  <p>
+    A query consists of one expression. Evaluating an expression produces a
+    sequence of values. A value is one of the six value kinds defined by the Mini
+    Data Model.
+  </p>
+
+  <h2>2 Conformance</h2>
+
+  <p>
+    The keywords <span class="rfc2119">must</span>,
+    <span class="rfc2119">must not</span>, <span class="rfc2119">should</span>,
+    and <span class="rfc2119">may</span> are to be interpreted as described in
+    RFC 2119.
+  </p>
+
+  <p>
+    A conforming implementation <span class="rfc2119">must</span> implement
+    every expression kind in this specification and
+    <span class="rfc2119">must not</span> require any feature excluded in
+    Section 17.
+  </p>
+
+  <h2>3 Data Model</h2>
+
+  <p>
+    The only values are strings, numbers, booleans, null, objects, and arrays.
+    Expression results are sequences of zero or more values. A sequence is not a
+    value and cannot appear inside an object or array.
+  </p>
+
+  <h2>4 Errors</h2>
+
+  <p>
+    An implementation <span class="rfc2119">must</span> report a static error
+    when an expression is not syntactically valid or refers to an unbound
+    variable or unknown function. It <span class="rfc2119">must</span> report a
+    dynamic error when an operation receives a value of the wrong kind.
+  </p>
+
+  <h2>5 Grammar Summary</h2>
+
+  <pre><code>Expr          ::= CommaExpr
+CommaExpr     ::= ExprSingle ("," ExprSingle)*
+ExprSingle    ::= FLWORExpr | IfExpr | OrExpr
+FLWORExpr     ::= InitialClause Clause* WhereClause? "return" ExprSingle
+InitialClause ::= ForClause | LetClause
+Clause        ::= ForClause | LetClause
+ForClause     ::= "for" VarRef "in" ExprSingle
+LetClause     ::= "let" VarRef ":=" ExprSingle
+WhereClause   ::= "where" ExprSingle
+IfExpr        ::= "if" "(" Expr ")" "then" ExprSingle "else" ExprSingle
+OrExpr        ::= AndExpr ("or" AndExpr)*
+AndExpr       ::= NotExpr ("and" NotExpr)*
+NotExpr       ::= "not" "(" Expr ")" | ComparisonExpr
+ComparisonExpr ::= AdditiveExpr (ValueComp AdditiveExpr | "instance" "of" TypeName)?
+AdditiveExpr  ::= MultiplicativeExpr (("+" | "-") MultiplicativeExpr)*
+MultiplicativeExpr ::= UnaryExpr (("*" | "div" | "mod") UnaryExpr)*
+UnaryExpr     ::= ("+" | "-")* PostfixExpr
+PostfixExpr   ::= PrimaryExpr ("." (VarName | StringLiteral) | "[" Expr "]")*
+PrimaryExpr   ::= Literal | VarRef | ObjectConstructor | ArrayConstructor
+                | FunctionCall | ParenthesizedExpr
+ValueComp     ::= "eq" | "ne" | "lt" | "le" | "gt" | "ge"
+TypeName      ::= "string" | "number" | "boolean" | "null" | "object" | "array"
+Literal       ::= StringLiteral | NumberLiteral | BooleanLiteral | NullLiteral
+BooleanLiteral ::= "true" | "false"
+NullLiteral   ::= "null"
+VarRef        ::= "$" VarName
+FunctionName  ::= VarName
+ObjectConstructor ::= "{" (StringLiteral ":" ExprSingle
+                      ("," StringLiteral ":" ExprSingle)*)? "}"
+ArrayConstructor  ::= "[" (ExprSingle ("," ExprSingle)*)? "]"
+FunctionCall  ::= FunctionName "(" (ExprSingle ("," ExprSingle)*)? ")"
+ParenthesizedExpr ::= "(" Expr? ")"</code></pre>
+
+  <h2>6 Literals</h2>
+
+  <p>
+    Literal expressions produce one atomic value. The literal kinds are string,
+    number, boolean, and null, as given by the grammar. Boolean literals are
+    spelled <code>true</code> and <code>false</code>; the null literal is
+    spelled <code>null</code>. These spellings are case-sensitive and match
+    JSON.
+  </p>
+
+  <p>
+    String literals use JSON string syntax, including its quoting and escape
+    rules. Number literals use JSON number syntax without a leading sign; unary
+    plus and minus are handled by the unary-expression grammar. A number literal
+    is converted to binary64 as described in the Mini Data Model. A literal
+    whose value is not finite in binary64 is a static error.
+  </p>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Literal</th>
+        <th>Value</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>String literal</td>
+        <td>A string value.</td>
+      </tr>
+      <tr>
+        <td>Number literal</td>
+        <td>A number value.</td>
+      </tr>
+      <tr>
+        <td>Boolean literal</td>
+        <td>The boolean value true or false.</td>
+      </tr>
+      <tr>
+        <td>Null literal</td>
+        <td>The null value.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>7 Constructors</h2>
+
+  <h3>7.1 Object Constructors</h3>
+
+  <p>
+    An object constructor produces one object. Each pair name
+    <span class="rfc2119">must</span> be a string. Each pair value expression
+    <span class="rfc2119">must</span> produce exactly one value. Duplicate pair
+    names are a dynamic error.
+  </p>
+
+  <h3>7.2 Array Constructors</h3>
+
+  <p>
+    An array constructor produces one array. Each member expression
+    <span class="rfc2119">must</span> produce exactly one value. The order of
+    member expressions is the order of members in the array.
+  </p>
+
+  <h3 id="navigation">7.3 Navigation</h3>
+
+  <p>
+    Object and array lookups are postfix expressions. They apply from left to
+    right and bind more tightly than unary operators. Each lookup first
+    evaluates its input expression. If the input produces an empty sequence,
+    the lookup returns the empty sequence without evaluating an index
+    expression. Otherwise, the input
+    <span class="rfc2119">must</span> produce exactly one value of the kind
+    required by the lookup. Any other input is a dynamic error.
+  </p>
+
+  <p>
+    An object lookup requires an object. A name after the dot denotes that
+    literal pair name, using the same spelling rules as <code>VarName</code>.
+    A string literal after the dot denotes its decoded string value. Pair
+    names are matched exactly and are case-sensitive.
+  </p>
+
+  <p>
+    An array lookup requires an array. The expression inside the brackets
+    <span class="rfc2119">must</span> produce exactly one number with a whole
+    value. Any other index result is a dynamic error. Array positions are
+    zero-based, with the first member at position <code>0</code>.
+  </p>
+
+  <p>
+    A lookup returns a sequence containing the selected value, including when
+    the value is <code>null</code>. A missing pair name or an array index
+    outside the array's positions, including a negative index, returns the
+    empty sequence.
+  </p>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Expression</th>
+        <th>Serialized result</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>{"members":[{"first name":"Ada"}]}.members[0]."first name"</code></td>
+        <td><code>"Ada"</code></td>
+      </tr>
+      <tr>
+        <td><code>[10, 20][0 + 1]</code></td>
+        <td><code>20</code></td>
+      </tr>
+      <tr>
+        <td><code>{"value":null}.missing[0]</code></td>
+        <td><code>()</code></td>
+      </tr>
+      <tr>
+        <td><code>{"value":null}.value</code></td>
+        <td><code>null</code></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>8 Variables</h2>
+
+  <p>
+    A variable reference returns the sequence bound to that variable.
+    A <code>VarName</code> starts with an ASCII uppercase letter, lowercase
+    letter, or underscore. Subsequent characters may be ASCII letters, digits,
+    or underscores. A variable reference is spelled <code>$</code> immediately followed by its
+    <code>VarName</code>; whitespace is not allowed between them. Variables are
+    introduced only by for and let clauses. Referring to an unbound variable is
+    a static error.
+  </p>
+
+  <h2>9 Arithmetic</h2>
+
+  <p>
+    Arithmetic operators are addition, subtraction, multiplication, division,
+    and remainder. Each operand <span class="rfc2119">must</span> be a sequence
+    containing exactly one number. The result is one number rounded to binary64
+    using round-to-nearest, ties-to-even. Underflow follows IEEE 754. A result
+    that is not finite is a dynamic error.
+  </p>
+
+  <p>
+    Division (<code>div</code>) is true division. Remainder (<code>mod</code>)
+    uses floor division: for operands <code>a</code> and nonzero
+    <code>b</code>, <code>a mod b</code> is <code>a - floor(a / b) * b</code>.
+    The formula is evaluated in exact arithmetic before rounding the result
+    to binary64 as described above. Before rounding, a nonzero remainder has
+    the sign of the divisor and a magnitude less than the divisor's magnitude.
+    Rounding can produce a result equal to the divisor. A zero divisor is a
+    dynamic error.
+  </p>
+
+  <h2>10 Logic</h2>
+
+  <p>
+    The logical operators are and, or, and not. Each operand
+    <span class="rfc2119">must</span> have an effective boolean value. The result
+    is one boolean.
+  </p>
+
+  <p>
+    The effective boolean value of an empty sequence is false. The effective
+    boolean value of a single boolean is that boolean. All other effective
+    boolean values are dynamic errors.
+  </p>
+
+  <p>
+    Logical operands are evaluated from left to right. The operands of
+    <code>and</code> and <code>or</code> are both evaluated and both effective
+    boolean values are checked, even when the left operand alone determines the
+    result. These operators do not short-circuit.
+  </p>
+
+  <h2>11 Value Comparison</h2>
+
+  <p>
+    Value comparison operators are eq, ne, lt, le, gt, and ge. Each operand
+    <span class="rfc2119">must</span> be a sequence containing exactly one
+    atomic value. Equality and inequality are defined for all atomic values.
+    Ordering comparisons are defined only for two numbers or two strings.
+  </p>
+
+  <h2>12 FLWOR Expressions</h2>
+
+  <p>
+    A for expression binds a variable once for each value in its input sequence
+    and concatenates the results of evaluating its return expression.
+  </p>
+
+  <p>
+    A let expression binds a variable to the entire sequence produced by its
+    binding expression and evaluates its return expression once.
+  </p>
+
+  <p>
+    A where clause filters a tuple. The tuple is kept only when the where
+    expression has the effective boolean value true.
+  </p>
+
+  <h2>13 Instance Tests</h2>
+
+  <p>
+    An instance test has one of the six builtin type names: string, number,
+    boolean, null, object, or array. The input sequence
+    <span class="rfc2119">must</span> contain exactly one value. The result is
+    true if that value has the named kind, otherwise false.
+  </p>
+
+  <h2>14 Function Calls</h2>
+
+  <p>
+    A static function call names a function known during static analysis.
+    A <code>FunctionName</code> uses the same syntax as <code>VarName</code>.
+    Arguments are evaluated from left to right and passed as sequences. Calling
+    an unknown function is a static error.
+  </p>
+
+  <p>
+    This specification does not define a standard function library. A conforming
+    implementation <span class="rfc2119">may</span> provide implementation-defined
+    functions.
+  </p>
+
+  <h2>15 Conditional Expressions</h2>
+
+  <p>
+    A conditional expression evaluates its test expression. If the effective
+    boolean value is true, it evaluates the then expression; otherwise, it
+    evaluates the else expression. Only the selected branch is evaluated.
+  </p>
+
+  <h2>16 Serialization</h2>
+
+  <p>
+    A nonempty result sequence is printed as one serialized value per line, in
+    sequence order. An empty result sequence is printed as <code>()</code>.
+    Each value is serialized as compact JSON, with no insignificant whitespace.
+    Strings and object pair names are quoted and escaped according to JSON
+    string rules. Arrays preserve member order. Pairs in an object are sorted by
+    pair name in ascending Unicode scalar-value order. Numeric spellings
+    <span class="rfc2119">must</span> denote the same binary64 value when read
+    back as a number.
+  </p>
+
+  <h2>17 Excluded Features</h2>
+
+  <p>
+    This language has no modules, declarations, namespaces, XML nodes, path
+    expressions, attributes, comments, processing instructions, text
+    constructors, string constructors, dynamic function calls, inline functions,
+    higher-order functions, maps distinct from objects, order
+    by, group by, count, window clauses, quantified expressions, switch,
+    typeswitch, cast, castable, treat, try/catch, validation, updates, collation,
+    or schema awareness.
+  </p>
+
+  <div class="note">
+    <p>
+      This specification is intended to pair with the Mini Data Model. The data
+      model defines what values exist; this language defines a small set of ways
+      to construct, combine, test, and select those values.
+    </p>
+  </div>
+</body>
+</html>
