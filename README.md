@@ -42,6 +42,12 @@ Each slice has unit tests in `tests/test_sliceNN.py` and query fixtures in
 `tests/queries/sliceNN/cases.json`. The fixtures record expected results at
 the CLI or for the model or runtime API covered by the slice.
 
+The student-facing corpus is also generated from these fixtures. Regenerate with:
+
+```bash
+uv run python scripts/generate_student_query_tests.py --force
+```
+
 ## Run queries
 
 ```bash
